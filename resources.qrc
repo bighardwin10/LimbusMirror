@@ -1,0 +1,10 @@
+<RCC>
+    <qresource prefix="/res">
+        <file alias="panel">res/panel.png</file>
+        <file alias="icon">res/icon.ico</file>
+        <file alias="font">res/SarasaUiSC-Bold.ttf</file>
+    </qresource>
+    <qresource prefix="/template">
+        <file alias="lohy_hl">LordofHongYuan_Honglu.7z</file>
+    </qresource>
+</RCC>

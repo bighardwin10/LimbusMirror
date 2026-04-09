@@ -1,0 +1,11 @@
+[project]
+name = "limbusmirror"
+version = "0.1.0"
+description = "LimbusCompany Mirror"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "py7zr>=1.1.0",
+    "pygame>=2.6.1",
+    "pyside6>=6.11.0",
+]
