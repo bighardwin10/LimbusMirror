@@ -12,3 +12,6 @@ wheels/
 out
 uv.lock
 .ruff_cache
+themes/
+test.py
+themerouter/

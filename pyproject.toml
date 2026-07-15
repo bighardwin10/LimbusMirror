@@ -5,7 +5,9 @@ description = "LimbusCompany Mirror"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "auto-py-to-exe>=2.50.1",
     "py7zr>=1.1.0",
     "pygame>=2.6.1",
     "pyside6>=6.11.0",
+    "wget>=3.2",
 ]

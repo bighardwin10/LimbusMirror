@@ -1,0 +1,11 @@
+.greeting-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .greeting-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

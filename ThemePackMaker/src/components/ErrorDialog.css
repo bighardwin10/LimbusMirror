@@ -1,0 +1,97 @@
+.dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.dialog {
+  background: var(--card-bg);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: slideUp 0.2s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 24px 0;
+}
+
+.dialog-icon {
+  font-size: 24px;
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.dialog-body {
+  padding: 16px 24px;
+}
+
+.dialog-message {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.error-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.error-item {
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  background: rgba(239, 68, 68, 0.08);
+  border-left: 3px solid var(--error);
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+  color: var(--error);
+}
+
+.error-item:last-child {
+  margin-bottom: 0;
+}
+
+.dialog-footer {
+  padding: 0 24px 20px;
+  text-align: right;
+}
+
+.dialog-btn {
+  padding: 8px 24px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.dialog-btn:hover {
+  opacity: 0.85;
+}

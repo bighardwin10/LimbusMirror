@@ -1,0 +1,97 @@
+.card-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 480px) {
+  .card-header-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.add-btn {
+  flex-shrink: 0;
+  padding: 8px 20px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+
+.add-btn:hover {
+  opacity: 0.85;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+}
+
+.click-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.click-item-wrapper {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.click-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.click-item-number {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--accent);
+}
+
+.delete-btn {
+  padding: 4px 12px;
+  background: none;
+  color: var(--error);
+  border: 1px solid var(--error);
+  border-radius: 4px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.delete-btn:hover:not(:disabled) {
+  background: var(--error);
+  color: white;
+}
+
+.delete-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.click-item-content {
+  padding: 16px;
+}
+
+.click-item-content .form-group:last-child {
+  margin-bottom: 0;
+}

@@ -5,6 +5,6 @@
         <file alias="font">res/SarasaUiSC-Bold.ttf</file>
     </qresource>
     <qresource prefix="/template">
-        <file alias="lohy_hl">LordofHongYuan_Honglu.7z</file>
+        <file alias="lohy_hl">themes/LordofHongYuan_Honglu.7z</file>
     </qresource>
 </RCC>

@@ -12,6 +12,9 @@ from pygame import mixer
 import time
 from pathlib import Path
 import shutil
+import requests
+import threading
+import sys
 
 ini = '''
 [theme]
@@ -28,54 +31,142 @@ def set_window_no_activate(hwnd: int):
     user32.SetWindowLongW(hwnd, GWL_EXSTYLE, current_style | WS_EX_NOACTIVATE)
 
 
+# class CenterResizingLabel(QLabel):
+#     """自动调整大小并保持中心点不变的标签，支持任意字符换行（包括连续数字/字母）"""
+#     def __init__(self, text="", parent=None, max_width=None):
+#         super().__init__(text, parent)
+#         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+#         self.setWordWrap(True)                # 启用 QLabel 本身的换行（虽然后面用 QTextDocument 控制，但保留无害）
+#         self.setContentsMargins(0, 0, 0, 0)   # 去除默认内边距
+#         self._max_width = max_width           # 最大宽度（像素）
+
+#     def setText(self, text):
+#         # 1. 保存旧中心点
+#         old_center = self.geometry().center() if self.parent() else None
+
+#         # 2. 调用父类方法更新内部文本（便于其他属性如 plainText 同步）
+#         super().setText(text)
+
+#         # 3. 确定最大宽度
+#         max_width = self._max_width
+#         if max_width is None and self.parent():
+#             parent_widget = self.parent()
+#             if isinstance(parent_widget, QWidget):
+#                 max_width = int(parent_widget.width() * 0.8)
+#         if max_width is None:
+#             max_width = 300   # 兜底值
+
+#         # 4. 使用 QTextDocument 精确计算所需尺寸（支持任意字符换行）
+#         doc = QTextDocument()
+#         doc.setDefaultFont(self.font())
+#         doc.setPlainText(text)   # 纯文本模式，避免 HTML 注入，且换行行为一致
+
+#         # 设置换行模式：在单词边界或任意字符处换行（解决连续数字/字母不换行的问题）
+#         option = QTextOption()
+#         option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+#         doc.setDefaultTextOption(option)
+
+#         doc.setTextWidth(max_width)           # 限制最大宽度，文档会自动换行
+
+#         # 获取文档实际需要的尺寸
+#         doc_size = doc.size()
+#         final_width = int(doc_size.width())
+#         final_height = int(doc_size.height())
+
+#         # 可选：增加内边距，避免文字贴边
+#         padding = 10
+#         final_width += padding * 2
+#         final_height += padding * 2
+
+#         # 5. 调整控件大小并保持中心点不变
+#         if old_center is not None:
+#             new_rect = self.geometry()
+#             new_rect.setWidth(final_width)
+#             new_rect.setHeight(final_height)
+#             new_rect.moveCenter(old_center)
+#             self.setGeometry(new_rect)
+#         else:
+#             self.resize(final_width, final_height)
+
+#     def setMaxWidth(self, width):
+#         """动态修改最大宽度"""
+#         self._max_width = width
+#         self.setText(self.text())
+
 class CenterResizingLabel(QLabel):
-    """自动调整大小并保持中心点不变的标签，支持任意字符换行（包括连续数字/字母）"""
-    def __init__(self, text="", parent=None, max_width=None):
+    """
+    自动调整大小并保持中心点不变的标签。
+    支持 HTML 渲染（可选）与纯文本模式，且能对连续数字/字母进行换行。
+    """
+    def __init__(self, text="", parent=None, max_width=None, html_mode=False):
+        """
+        :param text: 初始文本（纯文本或 HTML）
+        :param parent: 父控件
+        :param max_width: 最大宽度（像素），为 None 时自动取父控件宽度的 80%
+        :param html_mode: True 表示将文本作为 HTML 渲染，False 表示纯文本
+        """
         super().__init__(text, parent)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setWordWrap(True)                # 启用 QLabel 本身的换行（虽然后面用 QTextDocument 控制，但保留无害）
-        self.setContentsMargins(0, 0, 0, 0)   # 去除默认内边距
-        self._max_width = max_width           # 最大宽度（像素）
+        self.setWordWrap(True)
+        self.setContentsMargins(0, 0, 0, 0)
+        self._max_width = max_width
+        self._html_mode = html_mode
+
+        # 根据模式设置文本格式
+        if html_mode:
+            self.setTextFormat(Qt.TextFormat.RichText)
+        else:
+            self.setTextFormat(Qt.TextFormat.PlainText)
+
+    def setHtmlMode(self, enable: bool):
+        """动态切换 HTML / 纯文本模式，并刷新显示"""
+        self._html_mode = enable
+        if enable:
+            self.setTextFormat(Qt.TextFormat.RichText)
+        else:
+            self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setText(self.text())  # 重新计算尺寸
 
     def setText(self, text):
-        # 1. 保存旧中心点
+        # 1. 根据当前模式强制设置文本格式（关键！）
+        if self._html_mode:
+            self.setTextFormat(Qt.TextFormat.RichText)
+        else:
+            self.setTextFormat(Qt.TextFormat.PlainText)
+    
+        # 2. 保存旧中心点
         old_center = self.geometry().center() if self.parent() else None
-
-        # 2. 调用父类方法更新内部文本（便于其他属性如 plainText 同步）
+    
+        # 3. 调用父类方法更新文本（此时格式已正确）
         super().setText(text)
-
-        # 3. 确定最大宽度
+    
+        # 4. 确定最大宽度（与原代码相同）
         max_width = self._max_width
         if max_width is None and self.parent():
             parent_widget = self.parent()
             if isinstance(parent_widget, QWidget):
                 max_width = int(parent_widget.width() * 0.8)
         if max_width is None:
-            max_width = 300   # 兜底值
-
-        # 4. 使用 QTextDocument 精确计算所需尺寸（支持任意字符换行）
+            max_width = 300
+    
+        # 5. 使用 QTextDocument 计算尺寸（与原代码相同）
         doc = QTextDocument()
         doc.setDefaultFont(self.font())
-        doc.setPlainText(text)   # 纯文本模式，避免 HTML 注入，且换行行为一致
-
-        # 设置换行模式：在单词边界或任意字符处换行（解决连续数字/字母不换行的问题）
+        if self._html_mode:
+            doc.setHtml(text)
+        else:
+            doc.setPlainText(text)
+    
         option = QTextOption()
         option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         doc.setDefaultTextOption(option)
-
-        doc.setTextWidth(max_width)           # 限制最大宽度，文档会自动换行
-
-        # 获取文档实际需要的尺寸
+        doc.setTextWidth(max_width)
+    
         doc_size = doc.size()
-        final_width = int(doc_size.width())
-        final_height = int(doc_size.height())
-
-        # 可选：增加内边距，避免文字贴边
-        padding = 10
-        final_width += padding * 2
-        final_height += padding * 2
-
-        # 5. 调整控件大小并保持中心点不变
+        final_width = int(doc_size.width()) + 20   # padding 10*2
+        final_height = int(doc_size.height()) + 20
+    
+        # 6. 调整大小并保持中心点（与原代码相同）
         if old_center is not None:
             new_rect = self.geometry()
             new_rect.setWidth(final_width)
@@ -86,11 +177,25 @@ class CenterResizingLabel(QLabel):
             self.resize(final_width, final_height)
 
     def setMaxWidth(self, width):
-        """动态修改最大宽度"""
+        """动态修改最大宽度并重新调整尺寸"""
         self._max_width = width
-        self.setText(self.text())
+        self.setText(self.text())  # 触发重算
 
+def DownloadExtThemes():
+    try:
+        req = requests.get("http://themerouter.xzip.top/index.json")
+        data = req.json()
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        }
+        for i in data["themes"]:
+            response = requests.get(f"http://themerouter.xzip.top/{i["file"]}", headers=headers)
+            response.raise_for_status()  # 检查请求是否成功
 
+            with open("themes/" + i["file"], 'wb') as f:
+                f.write(response.content)
+    except Exception as e:
+        print(str(e))
 
 class LimbusMirror(QMainWindow):
     def __init__(self, parent):
@@ -119,6 +224,8 @@ class LimbusMirror(QMainWindow):
         self.setCentralWidget(self.img)
         self.idimg = QLabel(self)
         self.idimg.setGeometry(120,23,430,222)
+        t = threading.Thread(target=DownloadExtThemes, daemon=True)
+        t.start()
         # 加载配置
         self.loadConfig()
         # 解压主题
@@ -136,7 +243,7 @@ class LimbusMirror(QMainWindow):
         else:
             # 22-4点
             self.time = 2
-        self.dlgue = CenterResizingLabel(parent=self,max_width=300)
+        self.dlgue = CenterResizingLabel(parent=self,max_width=300,html_mode=True)
         self.dlgue.setGeometry(145,170,345,52)
         try:
             with open(f"{os.environ.get("TEMP")}\\.limbusmirror\\themes\\{self.theme_name}\\info.json","r",encoding="utf-8") as f:
@@ -170,6 +277,9 @@ class LimbusMirror(QMainWindow):
         self.neglect.start(300000)
         self.tsdia = ThemeSelectDialog(self)
         self.tsdia.ts.activated.connect(self.updateTheme)
+        key = next((k for k, v in self.tsdia.t_list.items() if v == self.theme_name), None)
+        if key is not None:
+            self.tsdia.ts.setCurrentText(key)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.showContextMenu)
         hwnd = int(self.winId())
@@ -218,20 +328,20 @@ class LimbusMirror(QMainWindow):
     def loadConfig(self):
         self.theme_name = "LordofHongYuan_Honglu"
         self.config = ConfigParser()
-        if os.path.exists(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror") and os.path.exists(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror\\LordofHongYuan_Honglu.7z"):
-            self.config.read(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror\\config.ini")
+        if os.path.exists(f"themes") and os.path.exists(f"themes\\LordofHongYuan_Honglu.7z"):
+            self.config.read(f"themes\\config.ini")
         else:
             try:
-                os.makedirs(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror")
+                os.makedirs(f"themes")
             except FileExistsError:
                 pass
-            with open(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror\\config.ini","w") as f:
+            with open(f"themes\\config.ini","w") as f:
                 f.write(ini)
-            self.config.read(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror\\config.ini")
+            self.config.read(f"themes\\config.ini")
             self.theme_name = self.config.get("theme","theme_name")
             temp_zip = QFile(":template/lohy_hl")
             temp_zip.open(QIODevice.OpenModeFlag.ReadOnly)
-            dest_zip = QFile(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror\\LordofHongYuan_Honglu.7z")
+            dest_zip = QFile(f"themes\\LordofHongYuan_Honglu.7z")
             dest_zip.open(QIODevice.OpenModeFlag.WriteOnly)
             dest_zip.write(temp_zip.readAll())
             temp_zip.close()
@@ -241,7 +351,8 @@ class LimbusMirror(QMainWindow):
     def extractTheme(self):
         if not os.path.exists(f"{os.environ.get("TEMP")}\\.limbusmirror"):
             os.makedirs(f"{os.environ.get("TEMP")}\\.limbusmirror")
-        theme_archive = py7zr.SevenZipFile(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror\\{self.theme_name}.7z")
+        print(self.theme_name)
+        theme_archive = py7zr.SevenZipFile(f"themes\\{self.theme_name}.7z")
         theme_archive.extractall(f"{os.environ.get("TEMP")}\\.limbusmirror\\themes\\{self.theme_name}")
         theme_archive.close()
     
@@ -251,10 +362,44 @@ class LimbusMirror(QMainWindow):
         self.dlgue.setText(self.data["texts"]["neglect"][0]["context"])
     
     def updateTheme(self,item):
-        thname = self.tsdia.ts.itemText(item).split("—")[1]
+        thname = self.tsdia.t_list[self.tsdia.ts.itemText(item)]
         self.config.set("theme","theme_name",thname)
-        with open(f"{os.environ.get("LOCALAPPDATA")}\\.limbusmirror\\config.ini") as f:
+        with open(f"themes\\config.ini","w") as f:
             self.config.write(f)
+        self.extractTheme()
+        self.loadConfig()
+        self.loadImg()
+        try:
+            with open(f"{os.environ.get("TEMP")}\\.limbusmirror\\themes\\{self.theme_name}\\info.json","r",encoding="utf-8") as f:
+                self.data = json.load(f)
+            self.dlg_color = self.data["texts"]["color"]
+            self.dlgue.setStyleSheet(f"color: {self.dlg_color}")
+        except Exception as e:
+            QMessageBox.critical(None,"致命错误！","主题不合法！",QMessageBox.StandardButton.Yes)
+            print(str(e))
+            QApplication.exit()
+        hour = datetime.datetime.now().hour
+        if hour in range(5,14):
+            # 5-13点
+            self.time = 0
+        elif hour in range(14,22):
+            # 14-21点
+            self.time = 1
+        else:
+            # 22-4点
+            self.time = 2
+        if self.time == 0:
+            # 早晨
+            mixer.Sound(os.path.join(str(os.environ.get("TEMP")),f".limbusmirror\\themes\\{self.theme_name}\\audios\\{self.data["texts"]["morning"][0]["audio"]}")).play()
+            self.dlgue.setText(self.data["texts"]["morning"][0]["context"])
+        elif self.time == 1:
+            # 中午
+            mixer.Sound(os.path.join(str(os.environ.get("TEMP")),f".limbusmirror\\themes\\{self.theme_name}\\audios\\{self.data["texts"]["noon"][0]["audio"]}")).play()
+            self.dlgue.setText(self.data["texts"]["noon"][0]["context"])
+        else:
+            # 晚上
+            mixer.Sound(os.path.join(str(os.environ.get("TEMP")),f".limbusmirror\\themes\\{self.theme_name}\\audios\\{self.data["texts"]["night"][0]["audio"]}")).play()
+            self.dlgue.setText(self.data["texts"]["night"][0]["context"])
     
     def showContextMenu(self, event : QPoint):
         contextMenu = QMenu(self)
@@ -266,7 +411,7 @@ class LimbusMirror(QMainWindow):
         contextMenu.exec_(self.mapToGlobal(event.__pos__()))
 
 def getAllThemeName() -> list:
-        folder_path = Path(os.path.join(str(os.environ.get("LOCALAPPDATA","")),".limbusmirror"))
+        folder_path = Path("themes")
         extensions = {".7z"}
         files = [f for f in folder_path.iterdir() 
         if f.is_file() and f.suffix.lower() in extensions]
@@ -274,7 +419,7 @@ def getAllThemeName() -> list:
         files_name.extend([str(f.name) for f in files])
         result = []
         for f in files_name:
-            with py7zr.SevenZipFile(os.path.join(os.path.join(str(os.environ.get("LOCALAPPDATA","")),".limbusmirror"),f)) as archive:
+            with py7zr.SevenZipFile(os.path.join("themes",f),"r") as archive:
                 archive.extract(os.path.join(str(os.environ.get("TEMP")),".limbusmirror\\themes"),["info.json"])
                 theme_name = f.split(".")[0]
                 with open(os.path.join(str(os.environ.get("TEMP")),".limbusmirror\\themes\\info.json"),encoding="utf-8") as f:
@@ -291,9 +436,10 @@ class ThemeSelectDialog(QDialog):
         self.tslabel.setGeometry(15,20,80,15)
         self.ts = QComboBox(self)
         self.ts.setGeometry(15,35,200,20)
+        self.t_list = {}
         self.setWindowTitle("主题选择")
         self.setItems()
-        self.target_dir = os.path.join(os.environ.get("LOCALAPPDATA", ""), ".limbusmirror")
+        self.target_dir = "themes"
         self.setAcceptDrops(True)
         self.suglabel = QLabel("将主题压缩包拖放至此以安装",self)
         self.suglabel.setGeometry(40,95,200,20)
@@ -302,7 +448,8 @@ class ThemeSelectDialog(QDialog):
         files = getAllThemeName()
         self.ts.clear()
         for f in files:
-            self.ts.addItem(f"{f[1]}—{f[0]}")
+            self.t_list[f[1]] = f[0]
+            self.ts.addItem(f"{f[1]}")
     
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls():
